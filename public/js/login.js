@@ -59,7 +59,7 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
 
     localStorage.setItem('kalpra_token', data.token);
     localStorage.setItem('kalpra_user', JSON.stringify(data.user));
-    window.location.href = 'dashboard.html';
+    window.location.href = '/dashboard.html';
   } catch (err) {
     errorBox.textContent = 'Unable to connect to server.';
     errorBox.style.display = 'block';
