@@ -1,7 +1,7 @@
 (async function initWorkspace() {
   const token = localStorage.getItem('kalpra_token');
   if (!token) {
-    window.location.href = '/login.html';
+    window.location.href = 'index.html';
     return;
   }
 
@@ -12,7 +12,7 @@
 
     if (!res.ok) {
       localStorage.clear();
-      window.location.href = '/login.html';
+      window.location.href = 'index.html';
       return;
     }
 
@@ -95,6 +95,6 @@
 
   document.getElementById('logoutBtn').addEventListener('click', () => {
     localStorage.clear();
-    window.location.href = '/login.html';
+    window.location.href = 'index.html';
   });
 })();
