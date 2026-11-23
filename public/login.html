@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalpra Tech CRM — Sign In</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-text">Kalpra <span>Tech</span></div>
+    </div>
+    <div class="topbar-center">
+      <div class="greeting-title" id="greetingText">Good Morning! ✨</div>
+      <div class="greeting-quote" id="quoteText">"Great things in business are never done by one person; they're done by a team."</div>
+    </div>
+    <div class="topbar-right">
+      <span class="role-badge">Internal CRM</span>
+    </div>
+  </header>
+
+  <main class="login-wrapper">
+    <div class="login-card">
+      <div class="login-header">
+        <h2>Welcome Back</h2>
+        <p>Select your role or enter your Kalpra Tech credentials</p>
+      </div>
+
+      <div class="role-pills">
+        <button type="button" class="role-pill active" data-email="shivani@kalpratech.com">
+          Marketing Employee
+        </button>
+        <button type="button" class="role-pill" data-email="head@kalpratech.com">
+          Marketing Head
+        </button>
+        <button type="button" class="role-pill" data-email="ceo@kalpratech.com">
+          CEO
+        </button>
+      </div>
+
+      <div id="errorBox" class="error-banner"></div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="email">Work Email</label>
+          <input type="email" id="email" value="shivani@kalpratech.com" required />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" value="Kalpra@123" required />
+        </div>
+
+        <button type="submit" class="btn-primary" id="loginBtn">Sign In to Workspace</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="/js/login.js"></script>
+</body>
+</html>
