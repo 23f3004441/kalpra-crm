@@ -11,7 +11,7 @@ function authMiddleware(req, res, next) {
   }
   try {
     const token = authHeader.split(' ')[1];
-    req.user = jwt.verify(token, process.env.JWT_SECRET || 'kalpra_tech_super_secret_key_2026');
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
     next();
   } catch (err) {
     return res.status(401).json({ message: 'Invalid token' });
@@ -19,7 +19,6 @@ function authMiddleware(req, res, next) {
 }
 
 // GET /api/leads?search=&area=&status=&employeeId=
-// Role-aware: Employee sees her own & Head-assigned leads; Marketing Head & CEO see all leads across the team
 router.get('/', authMiddleware, async (req, res) => {
   try {
     const db = await getDb();
@@ -69,7 +68,6 @@ router.get('/', authMiddleware, async (req, res) => {
       params
     );
 
-    // Distinct areas for filter dropdown
     const areaWhere = req.user.role === 'EMPLOYEE' ? 'WHERE assigned_to_id = ?' : '';
     const areaParams = req.user.role === 'EMPLOYEE' ? [req.user.id] : [];
     const areaRows = await db.all(
@@ -87,13 +85,9 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/leads (Employee adds new lead OR Marketing Head assigns a lead to an Employee)
+// POST /api/leads (Employee adds lead OR Marketing Head / CEO assigns a lead)
 router.post('/', authMiddleware, async (req, res) => {
   try {
-    if (req.user.role === 'CEO') {
-      return res.status(403).json({ message: 'CEO view is read-only.' });
-    }
-
     const { name, company_name, designation, area, contact, approach, status, assigned_to_id, initial_note } = req.body;
     if (!name || !area || !contact) {
       return res.status(400).json({ message: 'Lead Name, Area, and Contact are required.' });
@@ -101,7 +95,7 @@ router.post('/', authMiddleware, async (req, res) => {
 
     const db = await getDb();
     const targetEmployeeId =
-      req.user.role === 'MARKETING_HEAD' && assigned_to_id
+      (req.user.role === 'MARKETING_HEAD' || req.user.role === 'CEO') && assigned_to_id
         ? Number(assigned_to_id)
         : req.user.id;
 
@@ -136,7 +130,7 @@ router.post('/', authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/leads/:id (Single lead + all its private notes)
+// GET /api/leads/:id
 router.get('/:id', authMiddleware, async (req, res) => {
   try {
     const db = await getDb();
@@ -171,11 +165,11 @@ router.get('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/leads/:id (Update lead status, approach, or area)
+// PATCH /api/leads/:id
 router.patch('/:id', authMiddleware, async (req, res) => {
   try {
     if (req.user.role === 'CEO') {
-      return res.status(403).json({ message: 'CEO view is read-only.' });
+      return res.status(403).json({ message: 'CEO view is read-only for lead edits.' });
     }
 
     const db = await getDb();
@@ -201,11 +195,11 @@ router.patch('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/leads/:id/notes (Add note to a specific lead)
+// POST /api/leads/:id/notes
 router.post('/:id/notes', authMiddleware, async (req, res) => {
   try {
     if (req.user.role === 'CEO') {
-      return res.status(403).json({ message: 'CEO view is read-only.' });
+      return res.status(403).json({ message: 'CEO view is read-only for lead notes.' });
     }
 
     const { content } = req.body;

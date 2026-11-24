@@ -39,14 +39,14 @@
     const roleLabels = {
       EMPLOYEE: 'Marketing Employee',
       MARKETING_HEAD: 'Marketing Head',
-      CEO: 'CEO • Read-Only View',
+      CEO: 'CEO • Executive View',
     };
     document.getElementById('userRoleBadge').textContent = roleLabels[user.role] || user.role;
 
     const navByRole = {
       EMPLOYEE: ['Home', 'Lead Management', 'Schedules / Tasks', 'Performance', 'Settings (Profile)'],
-      MARKETING_HEAD: ['Home', 'Deals & Revenue', 'Team Management', 'Schedule & Performance', 'Settings (Profile)'],
-      CEO: ['Executive Overview (Read-Only)', 'Settings (Profile)'],
+      MARKETING_HEAD: ['Home', 'Deals & Revenue', 'Team Management', 'Settings (Profile)'],
+      CEO: ['Team & Leadership', 'Settings (Profile)'],
     };
 
     const tabs = navByRole[user.role] || [];
@@ -68,10 +68,9 @@
         if (tabName === 'Home' && window.renderHeadHome) window.renderHeadHome(moduleContent, token);
         else if (tabName === 'Deals & Revenue' && window.renderHeadDeals) window.renderHeadDeals(moduleContent, token);
         else if (tabName === 'Team Management' && window.renderHeadTeam) window.renderHeadTeam(moduleContent, token);
-        else if (tabName === 'Schedule & Performance' && window.renderHeadSchedulePerf) window.renderHeadSchedulePerf(moduleContent, token);
         else if (tabName === 'Settings (Profile)' && window.renderEmployeeSettings) window.renderEmployeeSettings(moduleContent, token);
       } else if (user.role === 'CEO') {
-        if (tabName === 'Executive Overview (Read-Only)' && window.renderCeoOverview) window.renderCeoOverview(moduleContent, token);
+        if (tabName === 'Team & Leadership' && window.renderCeoOverview) window.renderCeoOverview(moduleContent, token);
         else if (tabName === 'Settings (Profile)' && window.renderEmployeeSettings) window.renderEmployeeSettings(moduleContent, token);
       }
     }

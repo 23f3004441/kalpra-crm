@@ -12,7 +12,7 @@ function authMiddleware(req, res, next) {
   }
   try {
     const token = authHeader.split(' ')[1];
-    req.user = jwt.verify(token, process.env.JWT_SECRET || 'kalpra_tech_super_secret_key_2026');
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
     next();
   } catch (err) {
     return res.status(401).json({ message: 'Invalid token' });
@@ -26,7 +26,7 @@ function headOrCeoOnly(req, res, next) {
   next();
 }
 
-// GET /api/head/overview (Executive Home, Deals, Team & Schedule/Performance data)
+// GET /api/head/overview
 router.get('/overview', authMiddleware, headOrCeoOnly, async (req, res) => {
   try {
     const db = await getDb();
@@ -71,38 +71,49 @@ router.get('/overview', authMiddleware, headOrCeoOnly, async (req, res) => {
     const convertedLeads = leads.filter((l) => l.status === 'CONVERTED').length;
     const completedTasks = tasks.filter((t) => t.status === 'COMPLETED').length;
 
-    const employeeMetrics = employees.map((emp) => {
-      const empLeads = leads.filter((l) => l.assigned_to_id === emp.id);
-      const empConverted = empLeads.filter((l) => l.status === 'CONVERTED').length;
-      const empTasks = tasks.filter((t) => t.assigned_to_id === emp.id);
-      const empCompleted = empTasks.filter((t) => t.status === 'COMPLETED').length;
-      const empMinutes = empTasks.reduce((sum, t) => sum + (t.duration_minutes || 0), 0);
-      const empRevenue = wonDeals
-        .filter((d) => d.owner_id === emp.id)
+    function buildMemberRollup(member) {
+      const mLeads = leads.filter((l) => l.assigned_to_id === member.id);
+      const mConverted = mLeads.filter((l) => l.status === 'CONVERTED').length;
+      const mTasks = tasks.filter((t) => t.assigned_to_id === member.id);
+      const mCompleted = mTasks.filter((t) => t.status === 'COMPLETED').length;
+      const mMinutes = mTasks.reduce((sum, t) => sum + (t.duration_minutes || 0), 0);
+      const mRevenue = wonDeals
+        .filter((d) => d.owner_id === member.id)
         .reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
-      const leadRate = empLeads.length ? Math.round((empConverted / empLeads.length) * 100) : 0;
-      const taskRate = empTasks.length ? Math.round((empCompleted / empTasks.length) * 100) : 0;
+      const leadRate = mLeads.length ? Math.round((mConverted / mLeads.length) * 100) : 0;
+      const taskRate = mTasks.length ? Math.round((mCompleted / mTasks.length) * 100) : 0;
       const successScore =
-        empLeads.length === 0 && empTasks.length === 0
+        mLeads.length === 0 && mTasks.length === 0
           ? 0
-          : empLeads.length === 0
+          : mLeads.length === 0
           ? taskRate
-          : empTasks.length === 0
+          : mTasks.length === 0
           ? leadRate
           : Math.round((leadRate + taskRate) / 2);
 
+      // For Marketing Heads, also count leads/tasks they assigned to the team
+      const assignedByCount =
+        member.role === 'MARKETING_HEAD'
+          ? leads.filter((l) => l.assigned_by_id === member.id).length +
+            tasks.filter((t) => t.assigned_by_id === member.id).length
+          : 0;
+
       return {
-        ...emp,
-        leadsTotal: empLeads.length,
-        leadsConverted: empConverted,
-        tasksTotal: empTasks.length,
-        tasksCompleted: empCompleted,
-        meetingMinutes: empMinutes,
-        revenue: empRevenue,
+        ...member,
+        leadsTotal: mLeads.length,
+        leadsConverted: mConverted,
+        tasksTotal: mTasks.length,
+        tasksCompleted: mCompleted,
+        meetingMinutes: mMinutes,
+        revenue: mRevenue,
         successScore,
+        assignedByCount,
       };
-    });
+    }
+
+    const headMetrics = heads.map(buildMemberRollup);
+    const employeeMetrics = employees.map(buildMemberRollup);
 
     res.json({
       summary: {
@@ -114,7 +125,7 @@ router.get('/overview', authMiddleware, headOrCeoOnly, async (req, res) => {
         completedTasks,
         activeEmployees: employees.filter((e) => e.is_active).length,
       },
-      marketingHeads: heads,
+      headMetrics,
       employeeMetrics,
       recentLeads: leads.slice(0, 8),
       allLeads: leads,
@@ -128,7 +139,72 @@ router.get('/overview', authMiddleware, headOrCeoOnly, async (req, res) => {
   }
 });
 
-// PATCH /api/head/deals/:id/stage (Marketing Head updates deal stage)
+// GET /api/head/member/:id (Full progress, proofs, leads, tasks & deals for one member)
+router.get('/member/:id', authMiddleware, headOrCeoOnly, async (req, res) => {
+  try {
+    const db = await getDb();
+    const member = await db.get(
+      'SELECT id, name, email, role, designation, avatar_url, bio, is_active, created_at FROM users WHERE id = ?',
+      [req.params.id]
+    );
+    if (!member) return res.status(404).json({ message: 'Team member not found.' });
+
+    const leads = await db.all(
+      `SELECT l.*, a.name AS assigned_by_name, a.role AS assigned_by_role
+       FROM leads l
+       LEFT JOIN users a ON a.id = l.assigned_by_id
+       WHERE l.assigned_to_id = ?
+       ORDER BY l.updated_at DESC, l.id DESC`,
+      [member.id]
+    );
+
+    const tasks = await db.all(
+      `SELECT t.*, a.name AS assigned_by_name, a.role AS assigned_by_role
+       FROM tasks t
+       LEFT JOIN users a ON a.id = t.assigned_by_id
+       WHERE t.assigned_to_id = ?
+       ORDER BY t.scheduled_date DESC, t.id DESC`,
+      [member.id]
+    );
+
+    const deals = await db.all(
+      'SELECT * FROM deals WHERE owner_id = ? ORDER BY closed_date DESC, id DESC',
+      [member.id]
+    );
+
+    // If Marketing Head, also fetch leads & tasks they assigned out to employees
+    const delegatedLeads =
+      member.role === 'MARKETING_HEAD'
+        ? await db.all(
+            `SELECT l.*, u.name AS assigned_to_name
+             FROM leads l
+             LEFT JOIN users u ON u.id = l.assigned_to_id
+             WHERE l.assigned_by_id = ?
+             ORDER BY l.id DESC`,
+            [member.id]
+          )
+        : [];
+
+    const delegatedTasks =
+      member.role === 'MARKETING_HEAD'
+        ? await db.all(
+            `SELECT t.*, u.name AS assigned_to_name
+             FROM tasks t
+             LEFT JOIN users u ON u.id = t.assigned_to_id
+             WHERE t.assigned_by_id = ?
+             ORDER BY t.id DESC`,
+            [member.id]
+          )
+        : [];
+
+    res.json({ member, leads, tasks, deals, delegatedLeads, delegatedTasks });
+  } catch (err) {
+    console.error('Member detail error:', err);
+    res.status(500).json({ message: 'Failed to load member progress details.' });
+  }
+});
+
+// PATCH /api/head/deals/:id/stage
 router.patch('/deals/:id/stage', authMiddleware, async (req, res) => {
   try {
     if (req.user.role !== 'MARKETING_HEAD') {
@@ -147,21 +223,25 @@ router.patch('/deals/:id/stage', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/head/users (CEO ONLY: Add a new Marketing Head or Marketing Employee)
+// POST /api/head/users (CEO can add Head or Employee; Marketing Head can add Employee)
 router.post('/users', authMiddleware, async (req, res) => {
   try {
-    if (req.user.role !== 'CEO') {
-      return res.status(403).json({ message: 'Only the CEO can create Marketing Head or Employee accounts.' });
+    if (req.user.role !== 'CEO' && req.user.role !== 'MARKETING_HEAD') {
+      return res.status(403).json({ message: 'Access denied.' });
     }
 
     const { name, email, role, designation, password } = req.body;
-    if (!name || !email || !role) {
-      return res.status(400).json({ message: 'Name, Email, and Role are required.' });
+    if (!name || !email) {
+      return res.status(400).json({ message: 'Name and Email are required.' });
     }
 
-    if (role !== 'EMPLOYEE' && role !== 'MARKETING_HEAD') {
-      return res.status(400).json({ message: 'Role must be MARKETING_HEAD or EMPLOYEE.' });
-    }
+    // Marketing Head can only create EMPLOYEE accounts; CEO can create MARKETING_HEAD or EMPLOYEE
+    const targetRole =
+      req.user.role === 'MARKETING_HEAD'
+        ? 'EMPLOYEE'
+        : role === 'MARKETING_HEAD'
+        ? 'MARKETING_HEAD'
+        : 'EMPLOYEE';
 
     const db = await getDb();
     const existing = await db.get('SELECT id FROM users WHERE email = ?', [email.trim().toLowerCase()]);
@@ -169,13 +249,13 @@ router.post('/users', authMiddleware, async (req, res) => {
       return res.status(400).json({ message: 'An account with this email already exists.' });
     }
 
-    const defaultDesignation = role === 'MARKETING_HEAD' ? 'Head of Marketing' : 'Marketing Executive';
+    const defaultDesignation = targetRole === 'MARKETING_HEAD' ? 'Head of Marketing' : 'Marketing Executive';
     const hash = await bcrypt.hash(password || 'Kalpra@123', 10);
 
     const result = await db.run(
       `INSERT INTO users (name, email, password_hash, role, designation)
        VALUES (?, ?, ?, ?, ?)`,
-      [name.trim(), email.trim().toLowerCase(), hash, role, (designation || defaultDesignation).trim()]
+      [name.trim(), email.trim().toLowerCase(), hash, targetRole, (designation || defaultDesignation).trim()]
     );
 
     const created = await db.get(
@@ -184,16 +264,16 @@ router.post('/users', authMiddleware, async (req, res) => {
     );
     res.status(201).json(created);
   } catch (err) {
-    console.error('CEO create user error:', err);
+    console.error('Create user error:', err);
     res.status(500).json({ message: 'Failed to create user account.' });
   }
 });
 
-// PATCH /api/head/users/:id/toggle (CEO ONLY: Activate / Deactivate Marketing Head or Employee)
+// PATCH /api/head/users/:id/toggle
 router.patch('/users/:id/toggle', authMiddleware, async (req, res) => {
   try {
-    if (req.user.role !== 'CEO') {
-      return res.status(403).json({ message: 'Only the CEO can activate or deactivate accounts.' });
+    if (req.user.role !== 'CEO' && req.user.role !== 'MARKETING_HEAD') {
+      return res.status(403).json({ message: 'Access denied.' });
     }
 
     const db = await getDb();
@@ -202,6 +282,10 @@ router.patch('/users/:id/toggle', authMiddleware, async (req, res) => {
       [req.params.id]
     );
     if (!targetUser) return res.status(404).json({ message: 'User not found.' });
+
+    if (req.user.role === 'MARKETING_HEAD' && targetUser.role !== 'EMPLOYEE') {
+      return res.status(403).json({ message: 'Marketing Head can only manage employee access.' });
+    }
 
     const nextState = targetUser.is_active ? 0 : 1;
     await db.run('UPDATE users SET is_active = ? WHERE id = ?', [nextState, targetUser.id]);
