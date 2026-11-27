@@ -11,6 +11,7 @@ const tasksRoutes = require('./routes/tasks.routes');
 const performanceRoutes = require('./routes/performance.routes');
 const profileRoutes = require('./routes/profile.routes');
 const headRoutes = require('./routes/head.routes');
+const locationRoutes = require('./routes/location.routes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -21,6 +22,12 @@ app.use(express.json());
 // Serve static HTML/CSS/JS frontend & uploaded files from /public
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
+// Serve uploaded files (including /tmp/uploads on Vercel serverless)
+const uploadDir =
+  process.env.UPLOAD_DIR ||
+  (process.env.VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, '..', 'public', 'uploads'));
+app.use('/uploads', express.static(uploadDir));
+
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/home', homeRoutes);
@@ -29,6 +36,7 @@ app.use('/api/tasks', tasksRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/head', headRoutes);
+app.use('/api/location', locationRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -43,19 +51,19 @@ app.get('/', (req, res) => {
 // Global error handler
 app.use((err, req, res, next) => {
   console.error('Server error:', err);
-  res.status(500).json({ error: err.message || 'Internal server error' });
+  res.status(500).json({ message: err.message || 'Internal server error' });
 });
 
-getDb()
-  .then(() => {
-    if (!process.env.VERCEL) {
+if (!process.env.VERCEL) {
+  getDb()
+    .then(() => {
       app.listen(PORT, () => {
         console.log(`Kalpra Tech CRM running at http://localhost:${PORT}`);
       });
-    }
-  })
-  .catch((err) => {
-    console.error('Failed to initialize database:', err);
-  });
+    })
+    .catch((err) => {
+      console.error('Failed to initialize database:', err);
+    });
+}
 
 module.exports = app;

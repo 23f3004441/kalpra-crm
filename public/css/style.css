@@ -1345,3 +1345,32 @@ body {
   .kpi-grid-4 {
     grid-template-columns: repeat(2, 1fr) !important;
   }
+
+/* CEO Live Field Map & Employee GPS Indicator */
+.gps-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ceo-live-map {
+  width: 100%;
+  height: 360px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  z-index: 1;
+}
+
+@media (max-width: 640px) {
+  .ceo-live-map {
+    height: 260px;
+  }
+}

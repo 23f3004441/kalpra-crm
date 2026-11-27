@@ -43,6 +43,47 @@
     };
     document.getElementById('userRoleBadge').textContent = roleLabels[user.role] || user.role;
 
+    // Live GPS Tracking Ping for Employees & Marketing Heads
+    if ((user.role === 'EMPLOYEE' || user.role === 'MARKETING_HEAD') && 'geolocation' in navigator) {
+      const gpsBadge = document.getElementById('gpsStatusBadge');
+      let lastPingTime = 0;
+
+      async function sendPing(position) {
+        const now = Date.now();
+        if (now - lastPingTime < 20000) return; // throttle to every 20s
+        lastPingTime = now;
+
+        const { latitude, longitude, accuracy } = position.coords;
+        try {
+          const pingRes = await fetch('/api/location/ping', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ lat: latitude, lng: longitude, accuracy }),
+          });
+          if (pingRes.ok && gpsBadge) {
+            gpsBadge.style.display = 'inline-flex';
+            gpsBadge.textContent = '📍 GPS Live';
+          }
+        } catch (e) {
+          // ignore transient network errors
+        }
+      }
+
+      navigator.geolocation.watchPosition(
+        sendPing,
+        () => {
+          if (gpsBadge) {
+            gpsBadge.style.display = 'inline-flex';
+            gpsBadge.textContent = '📍 GPS Off';
+          }
+        },
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
+      );
+    }
+
     const navByRole = {
       EMPLOYEE: ['Home', 'Lead Management', 'Schedules / Tasks', 'Performance', 'Settings (Profile)'],
       MARKETING_HEAD: ['Home', 'Deals & Revenue', 'Team Management', 'Settings (Profile)'],

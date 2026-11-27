@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kalpra Tech CRM — Workspace</title>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+    crossorigin="anonymous"
+  />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -16,6 +21,7 @@
       <div class="greeting-quote">"Focused effort today builds tomorrow's success."</div>
     </div>
     <div class="topbar-right">
+      <span class="gps-status-pill" id="gpsStatusBadge" style="display:none;">📍 GPS Live</span>
       <span class="role-badge" id="userRoleBadge">Loading...</span>
       <button class="btn-outline-pink" id="logoutBtn">Logout</button>
     </div>
@@ -26,6 +32,10 @@
     <section class="pink-panel" id="moduleContent"></section>
   </main>
 
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
+    crossorigin="anonymous"
+  ></script>
   <script src="/js/employee-home.js"></script>
   <script src="/js/employee-leads.js"></script>
   <script src="/js/employee-tasks.js"></script>
