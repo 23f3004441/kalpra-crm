@@ -89,6 +89,7 @@ async function initDb() {
         CHECK(type IN ('CLIENT_MEETING', 'FOLLOW_UP', 'FIELD_VISIT', 'REPORT', 'REMINDER')),
       company_name TEXT DEFAULT '',
       person_name TEXT DEFAULT '',
+      person_designation TEXT DEFAULT '',
       contact TEXT DEFAULT '',
       scheduled_date TEXT NOT NULL,
       scheduled_time TEXT DEFAULT '',
@@ -111,10 +112,26 @@ async function initDb() {
       FOREIGN KEY (assigned_by_id) REFERENCES users(id)
     );
 
-    CREATE TABLE IF NOT EXISTS quick_notes (
+    CREATE TABLE IF NOT EXISTS personal_notes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
       content TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS calendar_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      event_date TEXT NOT NULL,
+      event_time TEXT DEFAULT '10:00',
+      is_important INTEGER DEFAULT 0,
+      color_tag TEXT DEFAULT 'pink',
+      reminder_minutes INTEGER DEFAULT 15,
+      alarm_enabled INTEGER DEFAULT 1,
+      status TEXT DEFAULT 'PENDING',
+      notes TEXT DEFAULT '',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
@@ -129,12 +146,13 @@ async function initDb() {
         CHECK(stage IN ('PROPOSAL_SENT', 'IN_NEGOTIATION', 'WON', 'LOST')),
       owner_id INTEGER NOT NULL,
       closed_date TEXT NOT NULL,
+      notes TEXT DEFAULT '',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (owner_id) REFERENCES users(id)
     );
   `);
 
-  // Safe migration for existing SQLite databases if users table already existed
+  // Safe migration for existing SQLite databases if tables already existed
   const userCols = await dbInstance.all('PRAGMA table_info(users)');
   const colNames = userCols.map((c) => c.name);
   if (!colNames.includes('last_lat')) {
@@ -144,6 +162,16 @@ async function initDb() {
       ALTER TABLE users ADD COLUMN last_accuracy REAL;
       ALTER TABLE users ADD COLUMN last_location_at TEXT;
     `);
+  }
+
+  const taskCols = await dbInstance.all('PRAGMA table_info(tasks)');
+  if (!taskCols.some((c) => c.name === 'person_designation')) {
+    await dbInstance.exec("ALTER TABLE tasks ADD COLUMN person_designation TEXT DEFAULT '';");
+  }
+
+  const dealCols = await dbInstance.all('PRAGMA table_info(deals)');
+  if (!dealCols.some((c) => c.name === 'notes')) {
+    await dbInstance.exec("ALTER TABLE deals ADD COLUMN notes TEXT DEFAULT '';");
   }
 
   // Seed default Kalpra Tech accounts on first run
@@ -281,6 +309,28 @@ async function initDb() {
         shivaniRes.lastID,
         today,
       ]
+    );
+
+    await dbInstance.run(
+      `INSERT INTO calendar_events (user_id, title, event_date, event_time, is_important, color_tag, reminder_minutes, alarm_enabled, status, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        shivaniRes.lastID,
+        'Apex Logistics Demo Prep',
+        today,
+        '11:00',
+        1,
+        'pink',
+        15,
+        1,
+        'PENDING',
+        'Review enterprise pricing deck before client call.',
+      ]
+    );
+
+    await dbInstance.run(
+      `INSERT INTO personal_notes (user_id, content) VALUES (?, ?)`,
+      [shivaniRes.lastID, 'Follow up with Priya Nair from Nova Retail on proposal feedback.']
     );
   }
 

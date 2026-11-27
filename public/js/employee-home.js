@@ -200,6 +200,10 @@ window.renderEmployeeHome = async function (container, token) {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
+    if (!res.ok) {
+      container.innerHTML = `<div class="sub-card"><p style="color:#be185d; font-weight:600;">${data.message || 'Failed to load Home dashboard.'}</p></div>`;
+      return;
+    }
     activeAlarms = data.todayAlarms || [];
 
     const itemsByDate = {};
