@@ -1,7 +1,7 @@
 (async function initWorkspace() {
   const token = localStorage.getItem('kalpra_token');
   if (!token) {
-    window.location.href = 'index.html';
+    window.location.href = '/login.html';
     return;
   }
 
@@ -12,24 +12,35 @@
 
     if (!res.ok) {
       localStorage.clear();
-      window.location.href = 'index.html';
+      window.location.href = '/login.html';
       return;
     }
 
     const { user } = await res.json();
 
     const themeMap = {
-      '#be185d': { primary: '#be185d', hover: '#9d174d', soft: '#fdf2f8', border: '#fbcfe8' },
-      '#7e22ce': { primary: '#7e22ce', hover: '#6b21a8', soft: '#faf5ff', border: '#e9d5ff' },
-      '#0f172a': { primary: '#0f172a', hover: '#1e293b', soft: '#f1f5f9', border: '#cbd5e1' },
-      '#047857': { primary: '#047857', hover: '#065f46', soft: '#ecfdf5', border: '#a7f3d0' },
+      '#a855f7': { primary: '#8b5cf6', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
+      '#ec4899': { primary: '#ec4899', hover: '#db2777', soft: '#fdf2f8', border: '#fbcfe8', gradient: 'linear-gradient(135deg, #f9a8d4 0%, #ec4899 55%, #a855f7 100%)' },
+      '#7c3aed': { primary: '#7c3aed', hover: '#6d28d9', soft: '#f5f3ff', border: '#ddd6fe', gradient: 'linear-gradient(135deg, #c084fc 0%, #8b5cf6 55%, #6d28d9 100%)' },
+      '#10b981': { primary: '#10b981', hover: '#059669', soft: '#ecfdf5', border: '#a7f3d0', gradient: 'linear-gradient(135deg, #34d399 0%, #059669 100%)' },
+      '#0ea5e9': { primary: '#0ea5e9', hover: '#0284c7', soft: '#f0f9ff', border: '#bae6fd', gradient: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)' },
+      '#f59e0b': { primary: '#f59e0b', hover: '#d97706', soft: '#fffbeb', border: '#fde68a', gradient: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' },
+      // Legacy defaults map to Baby Pink • Violet • Lavender
+      '#4f46e5': { primary: '#8b5cf6', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
+      '#be185d': { primary: '#8b5cf6', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
+      '#7e22ce': { primary: '#7c3aed', hover: '#6d28d9', soft: '#f5f3ff', border: '#ddd6fe', gradient: 'linear-gradient(135deg, #c084fc 0%, #8b5cf6 55%, #6d28d9 100%)' },
+      '#047857': { primary: '#10b981', hover: '#059669', soft: '#ecfdf5', border: '#a7f3d0', gradient: 'linear-gradient(135deg, #34d399 0%, #059669 100%)' },
+      '#0f172a': { primary: '#8b5cf6', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
     };
-    const activeTheme = themeMap[(user.accent_color || '').toLowerCase()];
+    const activeTheme = themeMap[(user.accent_color || '').toLowerCase()] || themeMap['#a855f7'];
     if (activeTheme) {
       document.documentElement.style.setProperty('--accent-primary', activeTheme.primary);
       document.documentElement.style.setProperty('--accent-hover', activeTheme.hover);
       document.documentElement.style.setProperty('--accent-soft', activeTheme.soft);
       document.documentElement.style.setProperty('--accent-border', activeTheme.border);
+      if (activeTheme.gradient) {
+        document.documentElement.style.setProperty('--accent-gradient', activeTheme.gradient);
+      }
     }
 
     const hour = new Date().getHours();
@@ -39,14 +50,55 @@
     const roleLabels = {
       EMPLOYEE: 'Marketing Employee',
       MARKETING_HEAD: 'Marketing Head',
-      CEO: 'CEO • Read-Only View',
+      CEO: 'CEO • Executive View',
     };
     document.getElementById('userRoleBadge').textContent = roleLabels[user.role] || user.role;
 
+    // Live GPS Tracking Ping for Employees & Marketing Heads
+    if ((user.role === 'EMPLOYEE' || user.role === 'MARKETING_HEAD') && 'geolocation' in navigator) {
+      const gpsBadge = document.getElementById('gpsStatusBadge');
+      let lastPingTime = 0;
+
+      async function sendPing(position) {
+        const now = Date.now();
+        if (now - lastPingTime < 20000) return; // throttle to every 20s
+        lastPingTime = now;
+
+        const { latitude, longitude, accuracy } = position.coords;
+        try {
+          const pingRes = await fetch('/api/location/ping', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ lat: latitude, lng: longitude, accuracy }),
+          });
+          if (pingRes.ok && gpsBadge) {
+            gpsBadge.style.display = 'inline-flex';
+            gpsBadge.textContent = '📍 GPS Live';
+          }
+        } catch (e) {
+          // ignore transient network errors
+        }
+      }
+
+      navigator.geolocation.watchPosition(
+        sendPing,
+        () => {
+          if (gpsBadge) {
+            gpsBadge.style.display = 'inline-flex';
+            gpsBadge.textContent = '📍 GPS Off';
+          }
+        },
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
+      );
+    }
+
     const navByRole = {
       EMPLOYEE: ['Home', 'Lead Management', 'Schedules / Tasks', 'Performance', 'Settings (Profile)'],
-      MARKETING_HEAD: ['Home', 'Deals & Revenue', 'Team Management', 'Schedule & Performance', 'Settings (Profile)'],
-      CEO: ['Executive Overview (Read-Only)', 'Settings (Profile)'],
+      MARKETING_HEAD: ['Home', 'Deals & Revenue', 'Team Management', 'Settings (Profile)'],
+      CEO: ['Team & Leadership', 'Settings (Profile)'],
     };
 
     const tabs = navByRole[user.role] || [];
@@ -68,10 +120,9 @@
         if (tabName === 'Home' && window.renderHeadHome) window.renderHeadHome(moduleContent, token);
         else if (tabName === 'Deals & Revenue' && window.renderHeadDeals) window.renderHeadDeals(moduleContent, token);
         else if (tabName === 'Team Management' && window.renderHeadTeam) window.renderHeadTeam(moduleContent, token);
-        else if (tabName === 'Schedule & Performance' && window.renderHeadSchedulePerf) window.renderHeadSchedulePerf(moduleContent, token);
         else if (tabName === 'Settings (Profile)' && window.renderEmployeeSettings) window.renderEmployeeSettings(moduleContent, token);
       } else if (user.role === 'CEO') {
-        if (tabName === 'Executive Overview (Read-Only)' && window.renderCeoOverview) window.renderCeoOverview(moduleContent, token);
+        if (tabName === 'Team & Leadership' && window.renderCeoOverview) window.renderCeoOverview(moduleContent, token);
         else if (tabName === 'Settings (Profile)' && window.renderEmployeeSettings) window.renderEmployeeSettings(moduleContent, token);
       }
     }
@@ -95,6 +146,6 @@
 
   document.getElementById('logoutBtn').addEventListener('click', () => {
     localStorage.clear();
-    window.location.href = 'index.html';
+    window.location.href = '/login.html';
   });
 })();

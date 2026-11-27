@@ -19,17 +19,28 @@
     const { user } = await res.json();
 
     const themeMap = {
-      '#be185d': { primary: '#be185d', hover: '#9d174d', soft: '#fdf2f8', border: '#fbcfe8' },
-      '#7e22ce': { primary: '#7e22ce', hover: '#6b21a8', soft: '#faf5ff', border: '#e9d5ff' },
-      '#0f172a': { primary: '#0f172a', hover: '#1e293b', soft: '#f1f5f9', border: '#cbd5e1' },
-      '#047857': { primary: '#047857', hover: '#065f46', soft: '#ecfdf5', border: '#a7f3d0' },
+      '#a855f7': { primary: '#8b5cf6', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
+      '#ec4899': { primary: '#ec4899', hover: '#db2777', soft: '#fdf2f8', border: '#fbcfe8', gradient: 'linear-gradient(135deg, #f9a8d4 0%, #ec4899 55%, #a855f7 100%)' },
+      '#7c3aed': { primary: '#7c3aed', hover: '#6d28d9', soft: '#f5f3ff', border: '#ddd6fe', gradient: 'linear-gradient(135deg, #c084fc 0%, #8b5cf6 55%, #6d28d9 100%)' },
+      '#10b981': { primary: '#10b981', hover: '#059669', soft: '#ecfdf5', border: '#a7f3d0', gradient: 'linear-gradient(135deg, #34d399 0%, #059669 100%)' },
+      '#0ea5e9': { primary: '#0ea5e9', hover: '#0284c7', soft: '#f0f9ff', border: '#bae6fd', gradient: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)' },
+      '#f59e0b': { primary: '#f59e0b', hover: '#d97706', soft: '#fffbeb', border: '#fde68a', gradient: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' },
+      // Legacy defaults map to Baby Pink • Violet • Lavender
+      '#4f46e5': { primary: '#8b5cf6', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
+      '#be185d': { primary: '#8b5cf6', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
+      '#7e22ce': { primary: '#7c3aed', hover: '#6d28d9', soft: '#f5f3ff', border: '#ddd6fe', gradient: 'linear-gradient(135deg, #c084fc 0%, #8b5cf6 55%, #6d28d9 100%)' },
+      '#047857': { primary: '#10b981', hover: '#059669', soft: '#ecfdf5', border: '#a7f3d0', gradient: 'linear-gradient(135deg, #34d399 0%, #059669 100%)' },
+      '#0f172a': { primary: '#8b5cf6', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
     };
-    const activeTheme = themeMap[(user.accent_color || '').toLowerCase()];
+    const activeTheme = themeMap[(user.accent_color || '').toLowerCase()] || themeMap['#a855f7'];
     if (activeTheme) {
       document.documentElement.style.setProperty('--accent-primary', activeTheme.primary);
       document.documentElement.style.setProperty('--accent-hover', activeTheme.hover);
       document.documentElement.style.setProperty('--accent-soft', activeTheme.soft);
       document.documentElement.style.setProperty('--accent-border', activeTheme.border);
+      if (activeTheme.gradient) {
+        document.documentElement.style.setProperty('--accent-gradient', activeTheme.gradient);
+      }
     }
 
     const hour = new Date().getHours();

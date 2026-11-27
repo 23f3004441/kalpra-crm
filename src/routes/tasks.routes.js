@@ -7,7 +7,6 @@ const { getDb } = require('../config/db');
 
 const router = express.Router();
 
-// Ensure public/uploads directory exists
 const uploadDir = process.env.UPLOAD_DIR || (process.env.VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, '..', '..', 'public', 'uploads'));
 try {
   if (!fs.existsSync(uploadDir)) {
@@ -44,8 +43,7 @@ function authMiddleware(req, res, next) {
   }
 }
 
-// GET /api/tasks?status=PENDING|COMPLETED&type=
-// Role-aware: Employee sees her tasks; Head & CEO see all tasks
+// GET /api/tasks?status=PENDING|COMPLETED&type=&employeeId=
 router.get('/', authMiddleware, async (req, res) => {
   try {
     const db = await getDb();
@@ -79,10 +77,13 @@ router.get('/', authMiddleware, async (req, res) => {
          t.*,
          emp.name AS assigned_to_name,
          assigner.name AS assigned_by_name,
-         assigner.role AS assigned_by_role
+         assigner.role AS assigned_by_role,
+         l.name AS lead_name,
+         l.area AS lead_area
        FROM tasks t
        LEFT JOIN users emp ON emp.id = t.assigned_to_id
        LEFT JOIN users assigner ON assigner.id = t.assigned_by_id
+       LEFT JOIN leads l ON l.id = t.lead_id
        ${whereClause}
        ORDER BY 
          CASE WHEN t.status = 'PENDING' THEN 0 ELSE 1 END,
@@ -113,11 +114,25 @@ router.post('/', authMiddleware, async (req, res) => {
       person_designation,
       contact,
       scheduled_date,
+      scheduled_time,
       assigned_to_id,
+      lead_id,
     } = req.body;
 
-    if (!title || !scheduled_date) {
-      return res.status(400).json({ message: 'Task Title and Scheduled Date are required.' });
+    if (!title || !title.trim()) {
+      return res.status(400).json({ message: 'Task Title is required.' });
+    }
+    if (!scheduled_date) {
+      return res.status(400).json({ message: 'Scheduled Date is required.' });
+    }
+
+    // Strict Character Constraint: Mobile contact cannot exceed 10 numeric digits
+    let cleanContact = '';
+    if (contact && String(contact).trim()) {
+      cleanContact = String(contact).replace(/\D/g, '').trim();
+      if (cleanContact.length > 10) {
+        return res.status(400).json({ message: 'Contact mobile number cannot exceed 10 digits.' });
+      }
     }
 
     const db = await getDb();
@@ -126,19 +141,28 @@ router.post('/', authMiddleware, async (req, res) => {
         ? Number(assigned_to_id)
         : req.user.id;
 
+    // Data normalization: if lead_id not explicitly sent, attempt to link via matching contact
+    let resolvedLeadId = lead_id ? Number(lead_id) : null;
+    if (!resolvedLeadId && cleanContact && cleanContact.length === 10) {
+      const matchedLead = await db.get('SELECT id FROM leads WHERE contact = ?', [cleanContact]);
+      if (matchedLead) resolvedLeadId = matchedLead.id;
+    }
+
     const result = await db.run(
       `INSERT INTO tasks (
-        title, type, company_name, person_name, person_designation, contact,
-        scheduled_date, status, assigned_to_id, assigned_by_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
+        title, type, lead_id, company_name, person_name, person_designation, contact,
+        scheduled_date, scheduled_time, status, assigned_to_id, assigned_by_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
       [
         title.trim(),
         type || 'CLIENT_MEETING',
+        resolvedLeadId,
         (company_name || '').trim(),
         (person_name || '').trim(),
         (person_designation || '').trim(),
-        (contact || '').trim(),
+        cleanContact,
         scheduled_date,
+        scheduled_time || '10:00',
         targetEmployeeId,
         req.user.id,
       ]
@@ -148,6 +172,9 @@ router.post('/', authMiddleware, async (req, res) => {
     res.status(201).json(created);
   } catch (err) {
     console.error('Create task error:', err);
+    if (err.message && err.message.includes('CHECK constraint failed')) {
+      return res.status(400).json({ message: 'Task validation error: Ensure contact does not exceed 10 digits.' });
+    }
     res.status(500).json({ message: 'Failed to create task.' });
   }
 });
@@ -208,6 +235,7 @@ router.post(
       await db.run(
         `UPDATE tasks
          SET status = 'COMPLETED',
+             completed_at = CURRENT_TIMESTAMP,
              duration_minutes = ?,
              photo_url = ?,
              report_url = ?,

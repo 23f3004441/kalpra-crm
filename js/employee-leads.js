@@ -25,6 +25,7 @@ window.renderEmployeeLeads = async function (container, token) {
           <h3>Add New Lead</h3>
           <button type="button" class="note-delete" id="closeNewLeadBtn">✕</button>
         </div>
+        <div id="leadModalAlert" class="modal-alert"></div>
         <form id="createLeadForm">
           <div class="modal-grid-2">
             <div class="form-group">
@@ -48,8 +49,18 @@ window.renderEmployeeLeads = async function (container, token) {
           </div>
           <div class="modal-grid-2">
             <div class="form-group">
-              <label>Contact (Phone / Email) *</label>
-              <input type="text" id="leadContact" placeholder="e.g., 9876543210" required />
+              <label>
+                <span>Mobile Number *</span>
+                <span class="char-counter" id="leadContactCounter">0/10 digits</span>
+              </label>
+              <input
+                type="tel"
+                id="leadContact"
+                placeholder="10-digit mobile number"
+                maxlength="10"
+                inputmode="numeric"
+                required
+              />
             </div>
             <div class="form-group">
               <label>Approach Channel</label>
@@ -76,11 +87,32 @@ window.renderEmployeeLeads = async function (container, token) {
             <label>Initial Note (Optional)</label>
             <input type="text" id="leadInitialNote" placeholder="Key requirement or conversation summary..." />
           </div>
-          <button type="submit" class="btn-primary">Save Lead</button>
+          <button type="submit" class="btn-primary" id="saveLeadSubmitBtn">Save Lead</button>
         </form>
       </div>
     `;
     document.body.appendChild(modal);
+
+    const contactInput = document.getElementById('leadContact');
+    const counter = document.getElementById('leadContactCounter');
+    const alertBox = document.getElementById('leadModalAlert');
+
+    contactInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+      const len = e.target.value.length;
+      if (len === 10) {
+        counter.className = 'char-counter valid';
+        counter.textContent = '10/10 ✓ Ready';
+        contactInput.classList.remove('invalid-field');
+        contactInput.classList.add('valid-field');
+      } else {
+        counter.className = 'char-counter ' + (len > 0 ? 'invalid' : '');
+        counter.textContent = `${len}/10 digits`;
+        contactInput.classList.remove('valid-field');
+        if (len > 0) contactInput.classList.add('invalid-field');
+        else contactInput.classList.remove('invalid-field');
+      }
+    });
 
     document.getElementById('closeNewLeadBtn').addEventListener('click', () => modal.remove());
     modal.addEventListener('click', (e) => {
@@ -89,6 +121,20 @@ window.renderEmployeeLeads = async function (container, token) {
 
     document.getElementById('createLeadForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      alertBox.style.display = 'none';
+
+      const cleanContact = contactInput.value.replace(/\D/g, '').trim();
+      if (cleanContact.length !== 10) {
+        alertBox.textContent = 'Mobile number must be exactly 10 digits (cannot exceed 10 digits).';
+        alertBox.className = 'modal-alert error';
+        contactInput.focus();
+        return;
+      }
+
+      const saveBtn = document.getElementById('saveLeadSubmitBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: {
@@ -100,7 +146,7 @@ window.renderEmployeeLeads = async function (container, token) {
           company_name: document.getElementById('leadCompany').value,
           designation: document.getElementById('leadDesignation').value,
           area: document.getElementById('leadArea').value,
-          contact: document.getElementById('leadContact').value,
+          contact: cleanContact,
           approach: document.getElementById('leadApproach').value,
           status: document.getElementById('leadStatus').value,
           initial_note: document.getElementById('leadInitialNote').value,
@@ -109,7 +155,10 @@ window.renderEmployeeLeads = async function (container, token) {
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.message || 'Failed to save lead.');
+        alertBox.textContent = err.message || 'Failed to save lead.';
+        alertBox.className = 'modal-alert error';
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Lead';
         return;
       }
 

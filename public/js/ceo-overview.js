@@ -120,6 +120,7 @@ window.renderCeoOverview = async function (container, token) {
           <h3>Add & Assign New Lead</h3>
           <button type="button" class="note-delete" id="closeCeoLeadBtn">✕</button>
         </div>
+        <div id="ceoLeadModalAlert" class="modal-alert"></div>
         <form id="ceoAddLeadForm">
           <div class="form-group">
             <label>Assign To *</label>
@@ -147,8 +148,18 @@ window.renderCeoOverview = async function (container, token) {
           </div>
           <div class="modal-grid-2">
             <div class="form-group">
-              <label>Contact *</label>
-              <input type="text" id="clContact" placeholder="e.g., 9848011223" required />
+              <label>
+                <span>Mobile Contact *</span>
+                <span class="char-counter" id="clContactCounter">0/10 digits</span>
+              </label>
+              <input
+                type="tel"
+                id="clContact"
+                placeholder="10-digit mobile"
+                maxlength="10"
+                inputmode="numeric"
+                required
+              />
             </div>
             <div class="form-group">
               <label>Approach</label>
@@ -164,11 +175,32 @@ window.renderCeoOverview = async function (container, token) {
             <label>Executive Note (Optional)</label>
             <input type="text" id="clNote" placeholder="Priority client referral from CEO..." />
           </div>
-          <button type="submit" class="btn-primary">Save & Assign Lead</button>
+          <button type="submit" class="btn-primary" id="ceoLeadSubmitBtn">Save & Assign Lead</button>
         </form>
       </div>
     `;
     document.body.appendChild(modal);
+
+    const contactInput = document.getElementById('clContact');
+    const counter = document.getElementById('clContactCounter');
+    const alertBox = document.getElementById('ceoLeadModalAlert');
+
+    contactInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+      const len = e.target.value.length;
+      if (len === 10) {
+        counter.className = 'char-counter valid';
+        counter.textContent = '10/10 ✓ Ready';
+        contactInput.classList.remove('invalid-field');
+        contactInput.classList.add('valid-field');
+      } else {
+        counter.className = 'char-counter ' + (len > 0 ? 'invalid' : '');
+        counter.textContent = `${len}/10 digits`;
+        contactInput.classList.remove('valid-field');
+        if (len > 0) contactInput.classList.add('invalid-field');
+        else contactInput.classList.remove('invalid-field');
+      }
+    });
 
     document.getElementById('closeCeoLeadBtn').addEventListener('click', () => modal.remove());
     modal.addEventListener('click', (e) => {
@@ -177,6 +209,20 @@ window.renderCeoOverview = async function (container, token) {
 
     document.getElementById('ceoAddLeadForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      alertBox.style.display = 'none';
+
+      const cleanContact = contactInput.value.replace(/\D/g, '').trim();
+      if (cleanContact.length !== 10) {
+        alertBox.textContent = 'Mobile number must be exactly 10 digits.';
+        alertBox.className = 'modal-alert error';
+        contactInput.focus();
+        return;
+      }
+
+      const submitBtn = document.getElementById('ceoLeadSubmitBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: {
@@ -189,7 +235,7 @@ window.renderCeoOverview = async function (container, token) {
           company_name: document.getElementById('clCompany').value,
           designation: document.getElementById('clDesignation').value,
           area: document.getElementById('clArea').value,
-          contact: document.getElementById('clContact').value,
+          contact: cleanContact,
           approach: document.getElementById('clApproach').value,
           status: 'NEW',
           initial_note: document.getElementById('clNote').value,
@@ -198,7 +244,10 @@ window.renderCeoOverview = async function (container, token) {
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.message || 'Failed to add lead.');
+        alertBox.textContent = err.message || 'Failed to add lead.';
+        alertBox.className = 'modal-alert error';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save & Assign Lead';
         return;
       }
 
@@ -236,7 +285,7 @@ window.renderCeoOverview = async function (container, token) {
       if (typeof member.last_lat !== 'number' || typeof member.last_lng !== 'number') return;
 
       const live = isLiveNow(member.last_location_at);
-      const pinColor = live ? '#be185d' : '#64748b';
+      const pinColor = live ? '#a855f7' : '#7e6b9c';
       const initials = (member.name || 'U')
         .split(' ')
         .map((p) => p[0])
@@ -304,7 +353,7 @@ window.renderCeoOverview = async function (container, token) {
     if (pts.length > 1) {
       const latLngs = pts.map((p) => [p[0], p[1]]);
       routePolyline = L.polyline(latLngs, {
-        color: '#be185d',
+        color: '#a855f7',
         weight: 4,
         opacity: 0.85,
         dashArray: '6, 6',
@@ -328,7 +377,7 @@ window.renderCeoOverview = async function (container, token) {
       <div class="schedule-card" data-ceo-inspect="${member.id}" style="cursor:pointer; ${member.is_active ? '' : 'opacity:0.6;'}">
         <div class="schedule-card-top">
           <div style="display:flex; align-items:center; gap:14px;">
-            <div style="width:48px; height:48px; border-radius:50%; background:#fdf2f8; border:1px solid #fbcfe8; color:#be185d; font-weight:800; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+            <div style="width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg, #fce7f3, #f3e8ff); border:1.5px solid #e9d5ff; color:var(--accent-violet); font-weight:800; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
               ${
                 member.avatar_url
                   ? `<img src="${member.avatar_url}" style="width:100%; height:100%; object-fit:cover;" />`
@@ -344,7 +393,7 @@ window.renderCeoOverview = async function (container, token) {
                 </span>
               </div>
               <div style="font-size:0.82rem; color:#64748b; margin-top:2px;">
-                ${member.email} • <span style="color:#be185d; font-weight:600;">Click to inspect proofs, reports & progress ›</span>
+                ${member.email} • <span style="color:var(--accent-primary); font-weight:600;">Click to inspect proofs, reports & progress ›</span>
               </div>
             </div>
           </div>
@@ -378,7 +427,7 @@ window.renderCeoOverview = async function (container, token) {
           </div>
           <div class="kpi-card" style="padding:12px 14px;">
             <span class="kpi-label">Revenue Closed</span>
-            <div style="font-size:1.15rem; font-weight:800; color:#be185d;">${formatCurrency(member.revenue)}</div>
+            <div style="font-size:1.15rem; font-weight:800; color:#059669;">${formatCurrency(member.revenue)}</div>
           </div>
         </div>
       </div>

@@ -231,8 +231,15 @@ router.post('/users', authMiddleware, async (req, res) => {
     }
 
     const { name, email, role, designation, password } = req.body;
-    if (!name || !email) {
+    if (!name || !name.trim() || !email || !email.trim()) {
       return res.status(400).json({ message: 'Name and Email are required.' });
+    }
+    if (name.trim().length < 2) {
+      return res.status(400).json({ message: 'Name must be at least 2 characters.' });
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ message: 'Please provide a valid email address.' });
     }
 
     // Marketing Head can only create EMPLOYEE accounts; CEO can create MARKETING_HEAD or EMPLOYEE

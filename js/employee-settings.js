@@ -1,9 +1,11 @@
 window.renderEmployeeSettings = async function (container, token) {
   const themeSwatches = [
-    { name: 'Corporate Rose', primary: '#be185d', hover: '#9d174d', soft: '#fdf2f8', border: '#fbcfe8' },
-    { name: 'Royal Plum', primary: '#7e22ce', hover: '#6b21a8', soft: '#faf5ff', border: '#e9d5ff' },
-    { name: 'Executive Slate', primary: '#0f172a', hover: '#1e293b', soft: '#f1f5f9', border: '#cbd5e1' },
-    { name: 'Emerald Teal', primary: '#047857', hover: '#065f46', soft: '#ecfdf5', border: '#a7f3d0' },
+    { name: 'Pink & Lavender', primary: '#a855f7', hover: '#7c3aed', soft: '#faf5ff', border: '#e9d5ff', gradient: 'linear-gradient(135deg, #f472b6 0%, #a855f7 52%, #7c3aed 100%)' },
+    { name: 'Baby Pink Rose', primary: '#ec4899', hover: '#db2777', soft: '#fdf2f8', border: '#fbcfe8', gradient: 'linear-gradient(135deg, #f9a8d4 0%, #ec4899 55%, #a855f7 100%)' },
+    { name: 'Royal Violet', primary: '#7c3aed', hover: '#6d28d9', soft: '#f5f3ff', border: '#ddd6fe', gradient: 'linear-gradient(135deg, #c084fc 0%, #8b5cf6 55%, #6d28d9 100%)' },
+    { name: 'Emerald Mint', primary: '#10b981', hover: '#059669', soft: '#ecfdf5', border: '#a7f3d0', gradient: 'linear-gradient(135deg, #34d399 0%, #059669 100%)' },
+    { name: 'Sky Pastel', primary: '#0ea5e9', hover: '#0284c7', soft: '#f0f9ff', border: '#bae6fd', gradient: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)' },
+    { name: 'Golden Peach', primary: '#f59e0b', hover: '#d97706', soft: '#fffbeb', border: '#fde68a', gradient: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)' },
   ];
 
   function applyThemeVars(hex) {
@@ -12,6 +14,9 @@ window.renderEmployeeSettings = async function (container, token) {
     document.documentElement.style.setProperty('--accent-hover', found.hover);
     document.documentElement.style.setProperty('--accent-soft', found.soft);
     document.documentElement.style.setProperty('--accent-border', found.border);
+    if (found.gradient) {
+      document.documentElement.style.setProperty('--accent-gradient', found.gradient);
+    }
   }
 
   async function loadProfile() {
@@ -36,7 +41,7 @@ window.renderEmployeeSettings = async function (container, token) {
 
     const swatchesHtml = themeSwatches
       .map((sw) => {
-        const isSelected = (user.accent_color || '#be185d').toLowerCase() === sw.primary.toLowerCase();
+        const isSelected = (user.accent_color || '#a855f7').toLowerCase() === sw.primary.toLowerCase();
         return `
           <button
             type="button"
@@ -146,7 +151,7 @@ window.renderEmployeeSettings = async function (container, token) {
       </div>
     `;
 
-    let selectedAccent = user.accent_color || '#be185d';
+    let selectedAccent = user.accent_color || '#a855f7';
 
     // Avatar photo upload
     document.getElementById('avatarFileInput').addEventListener('change', async (e) => {

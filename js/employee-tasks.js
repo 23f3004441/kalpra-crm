@@ -35,6 +35,7 @@ window.renderEmployeeTasks = async function (container, token) {
           <h3>Schedule New Meeting / Task</h3>
           <button type="button" class="note-delete" id="closeNewTaskBtn">✕</button>
         </div>
+        <div id="taskModalAlert" class="modal-alert"></div>
         <form id="createTaskForm">
           <div class="form-group">
             <label>Task / Meeting Title *</label>
@@ -71,15 +72,48 @@ window.renderEmployeeTasks = async function (container, token) {
               <input type="text" id="taskDesignation" placeholder="e.g., Marketing Director" />
             </div>
             <div class="form-group">
-              <label>Contact Number</label>
-              <input type="text" id="taskContact" placeholder="e.g., 9876543210" />
+              <label>
+                <span>Contact Number</span>
+                <span class="char-counter" id="taskContactCounter">0/10 digits</span>
+              </label>
+              <input
+                type="tel"
+                id="taskContact"
+                placeholder="10-digit mobile number"
+                maxlength="10"
+                inputmode="numeric"
+              />
             </div>
           </div>
-          <button type="submit" class="btn-primary">Save Schedule</button>
+          <button type="submit" class="btn-primary" id="saveTaskSubmitBtn">Save Schedule</button>
         </form>
       </div>
     `;
     document.body.appendChild(modal);
+
+    const contactInput = document.getElementById('taskContact');
+    const counter = document.getElementById('taskContactCounter');
+    const alertBox = document.getElementById('taskModalAlert');
+
+    contactInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+      const len = e.target.value.length;
+      if (len === 10) {
+        counter.className = 'char-counter valid';
+        counter.textContent = '10/10 ✓ Ready';
+        contactInput.classList.remove('invalid-field');
+        contactInput.classList.add('valid-field');
+      } else if (len > 0) {
+        counter.className = 'char-counter invalid';
+        counter.textContent = `${len}/10 digits`;
+        contactInput.classList.remove('valid-field');
+        contactInput.classList.add('invalid-field');
+      } else {
+        counter.className = 'char-counter';
+        counter.textContent = '0/10 digits';
+        contactInput.classList.remove('valid-field', 'invalid-field');
+      }
+    });
 
     document.getElementById('closeNewTaskBtn').addEventListener('click', () => modal.remove());
     modal.addEventListener('click', (e) => {
@@ -88,6 +122,19 @@ window.renderEmployeeTasks = async function (container, token) {
 
     document.getElementById('createTaskForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      alertBox.style.display = 'none';
+
+      const cleanContact = contactInput.value.replace(/\D/g, '').trim();
+      if (cleanContact && cleanContact.length > 10) {
+        alertBox.textContent = 'Contact number cannot exceed 10 digits.';
+        alertBox.className = 'modal-alert error';
+        return;
+      }
+
+      const saveBtn = document.getElementById('saveTaskSubmitBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
       const res = await fetch('/api/tasks', {
         method: 'POST',
         headers: {
@@ -101,13 +148,16 @@ window.renderEmployeeTasks = async function (container, token) {
           company_name: document.getElementById('taskCompany').value,
           person_name: document.getElementById('taskPerson').value,
           person_designation: document.getElementById('taskDesignation').value,
-          contact: document.getElementById('taskContact').value,
+          contact: cleanContact,
         }),
       });
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.message || 'Failed to save schedule.');
+        alertBox.textContent = err.message || 'Failed to save schedule.';
+        alertBox.className = 'modal-alert error';
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Schedule';
         return;
       }
 
@@ -232,13 +282,13 @@ window.renderEmployeeTasks = async function (container, token) {
 
     const cardsHtml = tasks.length
       ? tasks
-          .map((t) => {
-            const isDone = t.status === 'COMPLETED';
-            const tm = typeMeta[t.type] || { label: t.type, cls: 'lead-badge-new' };
-            const isHeadAssigned = t.assigned_by_role === 'MARKETING_HEAD';
-            const isTicking = activeTimerTaskId === t.id;
+        .map((t) => {
+          const isDone = t.status === 'COMPLETED';
+          const tm = typeMeta[t.type] || { label: t.type, cls: 'lead-badge-new' };
+          const isHeadAssigned = t.assigned_by_role === 'MARKETING_HEAD';
+          const isTicking = activeTimerTaskId === t.id;
 
-            return `
+          return `
               <div class="schedule-card ${isDone ? 'schedule-card-done' : ''}">
                 <div class="schedule-card-top">
                   <div>
@@ -266,9 +316,8 @@ window.renderEmployeeTasks = async function (container, token) {
                   </div>
                 </div>
 
-                ${
-                  isDone
-                    ? `
+                ${isDone
+              ? `
                   <div class="schedule-proof-box">
                     ${t.report_summary ? `<div style="font-size:0.85rem; color:#0f172a; margin-bottom:6px;"><strong>Report:</strong> ${t.report_summary}</div>` : ''}
                     <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:0.8rem;">
@@ -277,19 +326,18 @@ window.renderEmployeeTasks = async function (container, token) {
                     </div>
                   </div>
                 `
-                    : `
+              : `
                   <div class="schedule-actions-bar">
                     <div style="display:flex; align-items:center; gap:8px;">
-                      ${
-                        isTicking
-                          ? `
+                      ${isTicking
+                ? `
                         <span class="live-timer-badge" id="liveTimerDisplay">● ${formatSeconds(timerSeconds)}</span>
                         <button type="button" class="btn-outline-pink" data-stop-timer="${t.id}">Stop & Log Time</button>
                       `
-                          : `
+                : `
                         <button type="button" class="btn-outline-pink" data-start-timer="${t.id}">▶ Start Meeting Timer</button>
                       `
-                      }
+              }
                     </div>
 
                     <button type="button" class="btn-primary" style="width:auto; margin-top:0;" data-open-report="${t.id}">
@@ -297,11 +345,11 @@ window.renderEmployeeTasks = async function (container, token) {
                     </button>
                   </div>
                 `
-                }
+            }
               </div>
             `;
-          })
-          .join('')
+        })
+        .join('')
       : `
         <div style="text-align:center; padding:40px 16px; color:#64748b; border:1px dashed #cbd5e1; border-radius:12px;">
           No schedules or tasks match this filter. Click <strong>+ New Schedule</strong> to add one.

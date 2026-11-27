@@ -28,6 +28,16 @@ const uploadDir =
   (process.env.VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, '..', 'public', 'uploads'));
 app.use('/uploads', express.static(uploadDir));
 
+// Ensure database is initialized before any API route executes (critical for serverless cold starts)
+app.use('/api', async (req, res, next) => {
+  try {
+    await getDb();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/home', homeRoutes);
@@ -54,16 +64,16 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: err.message || 'Internal server error' });
 });
 
-if (!process.env.VERCEL) {
-  getDb()
-    .then(() => {
+getDb()
+  .then(() => {
+    if (!process.env.VERCEL) {
       app.listen(PORT, () => {
         console.log(`Kalpra Tech CRM running at http://localhost:${PORT}`);
       });
-    })
-    .catch((err) => {
-      console.error('Failed to initialize database:', err);
-    });
-}
+    }
+  })
+  .catch((err) => {
+    console.error('Failed to initialize database:', err);
+  });
 
 module.exports = app;

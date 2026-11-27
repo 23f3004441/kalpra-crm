@@ -129,9 +129,9 @@ window.renderEmployeePerformance = async function (container, token) {
 
     const dealsRowsHtml = deals.length
       ? deals
-          .map((d) => {
-            const st = stageLabels[d.stage] || { label: d.stage, cls: 'lead-badge-new' };
-            return `
+        .map((d) => {
+          const st = stageLabels[d.stage] || { label: d.stage, cls: 'lead-badge-new' };
+          return `
               <tr>
                 <td>
                   <div class="lead-primary-name">${d.title}</div>
@@ -142,8 +142,8 @@ window.renderEmployeePerformance = async function (container, token) {
                 <td style="color:#64748b; font-size:0.84rem;">${d.closed_date}</td>
               </tr>
             `;
-          })
-          .join('')
+        })
+        .join('')
       : `
         <tr>
           <td colspan="4" style="text-align:center; padding:28px; color:#64748b;">
@@ -154,11 +154,11 @@ window.renderEmployeePerformance = async function (container, token) {
 
     const totalFunnel = Math.max(kpis.totalLeads, 1);
     const funnelItems = [
-      { label: 'New Leads', count: funnel.NEW, color: '#3b82f6' },
-      { label: 'Approached', count: funnel.APPROACHED, color: '#8b5cf6' },
-      { label: 'Follow-Up', count: funnel.FOLLOW_UP, color: '#f59e0b' },
-      { label: 'Meeting Scheduled', count: funnel.MEETING_SCHEDULED, color: '#be185d' },
-      { label: 'Converted', count: funnel.CONVERTED, color: '#10b981' },
+      { label: 'New Leads', count: funnel.NEW, color: 'linear-gradient(90deg, #f9a8d4, #f472b6)' },
+      { label: 'Approached', count: funnel.APPROACHED, color: 'linear-gradient(90deg, #d8b4fe, #a855f7)' },
+      { label: 'Follow-Up', count: funnel.FOLLOW_UP, color: 'linear-gradient(90deg, #f472b6, #ec4899)' },
+      { label: 'Meeting Scheduled', count: funnel.MEETING_SCHEDULED, color: 'linear-gradient(90deg, #a78bfa, #7c3aed)' },
+      { label: 'Converted', count: funnel.CONVERTED, color: 'linear-gradient(90deg, #34d399, #10b981)' },
     ];
 
     const funnelHtml = funnelItems
@@ -200,7 +200,7 @@ window.renderEmployeePerformance = async function (container, token) {
 
         <div class="kpi-card">
           <span class="kpi-label">Total Revenue Closed</span>
-          <div class="kpi-value" style="color:#be185d;">${formatCurrency(kpis.totalRevenue)}</div>
+          <div class="kpi-value" style="color:#059669;">${formatCurrency(kpis.totalRevenue)}</div>
           <span class="kpi-sub">${kpis.wonCount} Closed Won Deals</span>
         </div>
 

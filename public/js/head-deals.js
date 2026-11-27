@@ -25,15 +25,15 @@ window.renderHeadDeals = async function (container, token) {
 
     const rowsHtml = filteredDeals.length
       ? filteredDeals
-          .map(
-            (d) => `
+        .map(
+          (d) => `
           <tr>
             <td>
               <div class="lead-primary-name">${d.title}</div>
               <div class="lead-subtext">${d.client_name}${d.company_name ? ' • ' + d.company_name : ''}</div>
             </td>
             <td style="font-weight:600; color:#0f172a;">${d.owner_name || 'Team'}</td>
-            <td style="font-weight:800; color:#be185d;">${formatCurrency(d.amount)}</td>
+            <td style="font-weight:800; color:#059669;">${formatCurrency(d.amount)}</td>
             <td>
               <select class="toolbar-select" style="padding:5px 9px; font-size:0.78rem;" data-deal-stage-id="${d.id}">
                 <option value="PROPOSAL_SENT" ${d.stage === 'PROPOSAL_SENT' ? 'selected' : ''}>Proposal Sent</option>
@@ -45,8 +45,8 @@ window.renderHeadDeals = async function (container, token) {
             <td style="color:#64748b; font-size:0.84rem;">${d.closed_date}</td>
           </tr>
         `
-          )
-          .join('')
+        )
+        .join('')
       : `
         <tr>
           <td colspan="5" style="text-align:center; padding:32px; color:#64748b;">
@@ -56,10 +56,10 @@ window.renderHeadDeals = async function (container, token) {
       `;
 
     container.innerHTML = `
-      <div class="kpi-grid-4" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="kpi-grid-3">
         <div class="kpi-card">
           <span class="kpi-label">Closed Won Revenue</span>
-          <div class="kpi-value" style="color:#be185d;">${formatCurrency(summary.totalRevenue)}</div>
+          <div class="kpi-value" style="color:#059669;">${formatCurrency(summary.totalRevenue)}</div>
           <span class="kpi-sub">Verified & Synced to CEO View</span>
         </div>
         <div class="kpi-card">

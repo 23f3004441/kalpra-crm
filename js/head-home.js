@@ -21,6 +21,7 @@ window.renderHeadHome = async function (container, token) {
           <h3>Assign New Lead to Team Member</h3>
           <button type="button" class="note-delete" id="closeHeadLeadBtn">✕</button>
         </div>
+        <div id="headLeadModalAlert" class="modal-alert"></div>
         <form id="headAssignLeadForm">
           <div class="form-group">
             <label>Assign To Employee *</label>
@@ -48,8 +49,18 @@ window.renderHeadHome = async function (container, token) {
           </div>
           <div class="modal-grid-2">
             <div class="form-group">
-              <label>Contact *</label>
-              <input type="text" id="hlContact" placeholder="e.g., 9849012345" required />
+              <label>
+                <span>Mobile Contact *</span>
+                <span class="char-counter" id="hlContactCounter">0/10 digits</span>
+              </label>
+              <input
+                type="tel"
+                id="hlContact"
+                placeholder="10-digit mobile"
+                maxlength="10"
+                inputmode="numeric"
+                required
+              />
             </div>
             <div class="form-group">
               <label>Suggested Approach</label>
@@ -65,11 +76,32 @@ window.renderHeadHome = async function (container, token) {
             <label>Instructions / Priority Note</label>
             <input type="text" id="hlNote" placeholder="e.g., Inbound warm lead — follow up before 5 PM" />
           </div>
-          <button type="submit" class="btn-primary">Assign Lead</button>
+          <button type="submit" class="btn-primary" id="hlSubmitBtn">Assign Lead</button>
         </form>
       </div>
     `;
     document.body.appendChild(modal);
+
+    const contactInput = document.getElementById('hlContact');
+    const counter = document.getElementById('hlContactCounter');
+    const alertBox = document.getElementById('headLeadModalAlert');
+
+    contactInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+      const len = e.target.value.length;
+      if (len === 10) {
+        counter.className = 'char-counter valid';
+        counter.textContent = '10/10 ✓ Ready';
+        contactInput.classList.remove('invalid-field');
+        contactInput.classList.add('valid-field');
+      } else {
+        counter.className = 'char-counter ' + (len > 0 ? 'invalid' : '');
+        counter.textContent = `${len}/10 digits`;
+        contactInput.classList.remove('valid-field');
+        if (len > 0) contactInput.classList.add('invalid-field');
+        else contactInput.classList.remove('invalid-field');
+      }
+    });
 
     document.getElementById('closeHeadLeadBtn').addEventListener('click', () => modal.remove());
     modal.addEventListener('click', (e) => {
@@ -78,6 +110,20 @@ window.renderHeadHome = async function (container, token) {
 
     document.getElementById('headAssignLeadForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      alertBox.style.display = 'none';
+
+      const cleanContact = contactInput.value.replace(/\D/g, '').trim();
+      if (cleanContact.length !== 10) {
+        alertBox.textContent = 'Mobile number must be exactly 10 numeric digits.';
+        alertBox.className = 'modal-alert error';
+        contactInput.focus();
+        return;
+      }
+
+      const submitBtn = document.getElementById('hlSubmitBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Assigning...';
+
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: {
@@ -90,7 +136,7 @@ window.renderHeadHome = async function (container, token) {
           company_name: document.getElementById('hlCompany').value,
           designation: document.getElementById('hlDesignation').value,
           area: document.getElementById('hlArea').value,
-          contact: document.getElementById('hlContact').value,
+          contact: cleanContact,
           approach: document.getElementById('hlApproach').value,
           status: 'NEW',
           initial_note: document.getElementById('hlNote').value,
@@ -99,7 +145,10 @@ window.renderHeadHome = async function (container, token) {
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.message || 'Failed to assign lead.');
+        alertBox.textContent = err.message || 'Failed to assign lead.';
+        alertBox.className = 'modal-alert error';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Assign Lead';
         return;
       }
 
@@ -233,7 +282,7 @@ window.renderHeadHome = async function (container, token) {
               </div>
             </div>
             <div style="text-align:right;">
-              <div style="font-weight:800; color:#be185d; font-size:0.95rem;">${formatCurrency(emp.revenue)}</div>
+              <div style="font-weight:800; color:#059669; font-size:0.95rem;">${formatCurrency(emp.revenue)}</div>
               <div style="font-size:0.74rem; color:#64748b;">Closed Revenue</div>
             </div>
           </div>
@@ -243,9 +292,9 @@ window.renderHeadHome = async function (container, token) {
 
     const leadsFeedHtml = recentLeads.length
       ? recentLeads
-          .map((l) => {
-            const st = statusLabels[l.status] || { label: l.status, cls: 'lead-badge-new' };
-            return `
+        .map((l) => {
+          const st = statusLabels[l.status] || { label: l.status, cls: 'lead-badge-new' };
+          return `
               <div class="task-item">
                 <div>
                   <div class="task-title">${l.name} <span style="font-weight:400; color:#64748b;">(${l.company_name || l.area})</span></div>
@@ -254,15 +303,15 @@ window.renderHeadHome = async function (container, token) {
                 <span class="lead-status-pill ${st.cls}">${st.label}</span>
               </div>
             `;
-          })
-          .join('')
+        })
+        .join('')
       : `<p style="color:#64748b; font-size:0.86rem;">No team leads recorded yet.</p>`;
 
     const tasksFeedHtml = recentTasks.length
       ? recentTasks
-          .map((t) => {
-            const isDone = t.status === 'COMPLETED';
-            return `
+        .map((t) => {
+          const isDone = t.status === 'COMPLETED';
+          return `
               <div class="task-item ${isDone ? 'done' : ''}">
                 <div>
                   <div class="task-title">${t.title}</div>
@@ -276,8 +325,8 @@ window.renderHeadHome = async function (container, token) {
                 </span>
               </div>
             `;
-          })
-          .join('')
+        })
+        .join('')
       : `<p style="color:#64748b; font-size:0.86rem;">No scheduled tasks yet.</p>`;
 
     container.innerHTML = `
@@ -297,7 +346,7 @@ window.renderHeadHome = async function (container, token) {
       <div class="kpi-grid-4">
         <div class="kpi-card">
           <span class="kpi-label">Team Closed Revenue</span>
-          <div class="kpi-value" style="color:#be185d;">${formatCurrency(summary.totalRevenue)}</div>
+          <div class="kpi-value" style="color:#059669;">${formatCurrency(summary.totalRevenue)}</div>
           <span class="kpi-sub">Active Pipeline: ${formatCurrency(summary.pipelineValue)}</span>
         </div>
 

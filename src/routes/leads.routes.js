@@ -85,15 +85,50 @@ router.get('/', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/leads (Employee adds lead OR Marketing Head / CEO assigns a lead)
+// POST /api/leads (Add Lead with strict character constraints & duplicate prevention)
 router.post('/', authMiddleware, async (req, res) => {
   try {
     const { name, company_name, designation, area, contact, approach, status, assigned_to_id, initial_note } = req.body;
-    if (!name || !area || !contact) {
-      return res.status(400).json({ message: 'Lead Name, Area, and Contact are required.' });
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: 'Client / Lead Name is required (minimum 2 characters).' });
+    }
+    if (name.trim().length < 2) {
+      return res.status(400).json({ message: 'Lead Name must be at least 2 characters.' });
+    }
+    if (!area || !area.trim()) {
+      return res.status(400).json({ message: 'Area / Locality is required.' });
+    }
+    if (!contact || !String(contact).trim()) {
+      return res.status(400).json({ message: 'Contact Mobile Number is required.' });
+    }
+
+    // Strict Character Constraint: Mobile number must be up to 10 digits and strictly numeric
+    const cleanContact = String(contact).replace(/\D/g, '').trim();
+    if (cleanContact.length !== 10) {
+      return res.status(400).json({
+        message: `Mobile number must be exactly 10 digits without symbols. Received ${cleanContact.length} digits.`,
+      });
     }
 
     const db = await getDb();
+
+    // Data Integrity & Redundancy Prevention: Check for duplicate contact numbers
+    const existingLead = await db.get(
+      `SELECT l.id, l.name, l.company_name, u.name AS assigned_to_name 
+       FROM leads l
+       LEFT JOIN users u ON u.id = l.assigned_to_id
+       WHERE l.contact = ?`,
+      [cleanContact]
+    );
+
+    if (existingLead) {
+      return res.status(409).json({
+        message: `Data Integrity Alert: A lead with mobile number "${cleanContact}" already exists for "${existingLead.name}" (${existingLead.company_name || 'Individual'}), assigned to ${existingLead.assigned_to_name || 'team member'}. Duplicate records are prohibited to prevent data redundancy.`,
+        duplicateId: existingLead.id,
+      });
+    }
+
     const targetEmployeeId =
       (req.user.role === 'MARKETING_HEAD' || req.user.role === 'CEO') && assigned_to_id
         ? Number(assigned_to_id)
@@ -107,7 +142,7 @@ router.post('/', authMiddleware, async (req, res) => {
         (company_name || '').trim(),
         (designation || '').trim(),
         area.trim(),
-        contact.trim(),
+        cleanContact,
         approach || 'Call',
         status || 'NEW',
         targetEmployeeId,
@@ -126,6 +161,12 @@ router.post('/', authMiddleware, async (req, res) => {
     res.status(201).json(created);
   } catch (err) {
     console.error('Create lead error:', err);
+    if (err.message && err.message.includes('UNIQUE constraint failed')) {
+      return res.status(409).json({ message: 'A lead with this mobile number already exists in the system.' });
+    }
+    if (err.message && err.message.includes('CHECK constraint failed')) {
+      return res.status(400).json({ message: 'Input validation failed: Mobile number cannot exceed 10 digits and must be numeric.' });
+    }
     res.status(500).json({ message: 'Failed to create lead.' });
   }
 });
@@ -153,8 +194,13 @@ router.get('/:id', authMiddleware, async (req, res) => {
       return res.status(403).json({ message: 'Access denied.' });
     }
 
+    // Normalized query: fetch author_name directly from users table to prevent stale redundant data
     const notes = await db.all(
-      'SELECT * FROM lead_notes WHERE lead_id = ? ORDER BY id DESC',
+      `SELECT ln.*, COALESCE(u.name, ln.author_name) AS author_name, u.avatar_url AS author_avatar
+       FROM lead_notes ln
+       LEFT JOIN users u ON u.id = ln.author_id
+       WHERE ln.lead_id = ?
+       ORDER BY ln.id DESC`,
       [lead.id]
     );
 
@@ -165,7 +211,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/leads/:id
+// PATCH /api/leads/:id (Update lead status, approach, or details with integrity checks)
 router.patch('/:id', authMiddleware, async (req, res) => {
   try {
     if (req.user.role === 'CEO') {
@@ -182,15 +228,30 @@ router.patch('/:id', authMiddleware, async (req, res) => {
 
     const newStatus = req.body.status || lead.status;
     const newApproach = req.body.approach || lead.approach;
+    let newContact = lead.contact;
+
+    if (req.body.contact) {
+      const cleaned = String(req.body.contact).replace(/\D/g, '').trim();
+      if (cleaned.length !== 10) {
+        return res.status(400).json({ message: 'Mobile number must be exactly 10 numeric digits.' });
+      }
+      // Check for uniqueness conflict with other leads
+      const duplicate = await db.get('SELECT id, name FROM leads WHERE contact = ? AND id != ?', [cleaned, lead.id]);
+      if (duplicate) {
+        return res.status(409).json({ message: `Contact "${cleaned}" is already assigned to another lead (${duplicate.name}).` });
+      }
+      newContact = cleaned;
+    }
 
     await db.run(
-      'UPDATE leads SET status = ?, approach = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-      [newStatus, newApproach, lead.id]
+      'UPDATE leads SET status = ?, approach = ?, contact = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+      [newStatus, newApproach, newContact, lead.id]
     );
 
     const updated = await db.get('SELECT * FROM leads WHERE id = ?', [lead.id]);
     res.json(updated);
   } catch (err) {
+    console.error('Update lead error:', err);
     res.status(500).json({ message: 'Failed to update lead.' });
   }
 });
@@ -225,6 +286,7 @@ router.post('/:id/notes', authMiddleware, async (req, res) => {
     const created = await db.get('SELECT * FROM lead_notes WHERE id = ?', [result.lastID]);
     res.status(201).json(created);
   } catch (err) {
+    console.error('Add note error:', err);
     res.status(500).json({ message: 'Failed to add note.' });
   }
 });

@@ -145,7 +145,7 @@ window.openMemberProgressModal = async function (memberId, token) {
               <tr>
                 <td class="lead-primary-name">${d.title}</td>
                 <td>${d.client_name}${d.company_name ? ' • ' + d.company_name : ''}</td>
-                <td style="font-weight:800; color:#be185d;">${formatCurrency(d.amount)}</td>
+                <td style="font-weight:800; color:#059669;">${formatCurrency(d.amount)}</td>
                 <td><span class="role-badge">${d.stage}</span></td>
                 <td style="font-size:0.82rem; color:#64748b;">${d.closed_date}</td>
               </tr>
@@ -235,7 +235,7 @@ window.openMemberProgressModal = async function (memberId, token) {
         </div>
         <div class="kpi-card" style="padding:12px 14px;">
           <span class="kpi-label">Closed Revenue</span>
-          <div style="font-size:1.25rem; font-weight:800; color:#be185d;">${formatCurrency(wonRevenue)}</div>
+          <div style="font-size:1.25rem; font-weight:800; color:#059669;">${formatCurrency(wonRevenue)}</div>
         </div>
       </div>
 
@@ -359,7 +359,7 @@ window.renderHeadTeam = async function (container, token) {
               <div class="schedule-card member-clickable-card" data-inspect-member="${emp.id}" style="cursor:pointer; ${emp.is_active ? '' : 'opacity:0.6;'}">
                 <div class="schedule-card-top">
                   <div style="display:flex; align-items:center; gap:14px;">
-                    <div style="width:48px; height:48px; border-radius:50%; background:#fdf2f8; border:1px solid #fbcfe8; color:#be185d; font-weight:800; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+                    <div style="width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg, #fce7f3, #f3e8ff); border:1.5px solid #e9d5ff; color:var(--accent-violet); font-weight:800; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
                       ${
                         emp.avatar_url
                           ? `<img src="${emp.avatar_url}" style="width:100%; height:100%; object-fit:cover;" />`
@@ -375,7 +375,7 @@ window.renderHeadTeam = async function (container, token) {
                         </span>
                       </div>
                       <div style="font-size:0.82rem; color:#64748b; margin-top:2px;">
-                        ${emp.email} • <span style="color:#be185d; font-weight:600;">Click to view proofs, reports & full progress ›</span>
+                        ${emp.email} • <span style="color:var(--accent-primary); font-weight:600;">Click to view proofs, reports & full progress ›</span>
                       </div>
                     </div>
                   </div>
@@ -400,7 +400,7 @@ window.renderHeadTeam = async function (container, token) {
                   </div>
                   <div class="kpi-card" style="padding:12px 14px;">
                     <span class="kpi-label">Revenue Generated</span>
-                    <div style="font-size:1.15rem; font-weight:800; color:#be185d;">${formatCurrency(emp.revenue)}</div>
+                    <div style="font-size:1.15rem; font-weight:800; color:#059669;">${formatCurrency(emp.revenue)}</div>
                   </div>
                 </div>
               </div>
